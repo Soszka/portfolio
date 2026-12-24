@@ -16,8 +16,8 @@
 .achivment {
   position: relative; isolation: isolate; overflow: hidden; min-width: 0;
   display: grid; grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-rows: auto minmax(0, 1fr);
-  column-gap: clamp(1rem, 1.2vw, 1.75rem); row-gap: clamp(1rem, 1vw, 1.5rem);
+  grid-template-rows: auto auto; align-content: center;
+  column-gap: .625rem; row-gap: clamp(1rem, 1vw, 1.5rem);
   min-height: 15rem; height: 100%; padding: var(--card-padding);
   border: 1px solid #1c86b7a8; border-top-color: #91ceee83; border-radius: 1.25rem;
   background: radial-gradient(ellipse 70% 42% at 50% 110%, #0876e18a, transparent), linear-gradient(135deg, #031c39eb, #020d1eea 60%, #031f3ceb);
@@ -25,14 +25,18 @@
   transition: transform .4s, box-shadow .4s, border-color .4s;
   &::before { content: ''; position: absolute; inset: 0; z-index: -1; opacity: 0; background: radial-gradient(ellipse 90% 65% at 50% 110%, #087effb0, transparent); transition: opacity .5s; }
   h3 { margin: 0; font-size: var(--card-title-size); font-weight: 700; line-height: 1.3; text-transform: uppercase; overflow-wrap: anywhere; }
-  p { grid-column: 1; grid-row: 2; position: relative; align-self: start; max-width: 38ch; margin: 0; color: #dce7f1; font-size: var(--body-size); line-height: 1.6; }
+  p {
+    grid-column: 1; grid-row: 2; position: relative; align-self: start;
+    margin: 0; color: #dce7f1;
+    font-size: var(--body-size); line-height: 1.6; text-wrap: balance;
+  }
 }
 @keyframes achievementReveal {
   0% { opacity: 0; filter: blur(6px); transform: translateY(64px) scale(.92); }
   80% { opacity: 1; filter: none; transform: translateY(-5px) scale(1.01); }
   100% { opacity: 1; filter: none; transform: none; }
 }
-.achivmentHeader { grid-column: 1 / -1; grid-row: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; h3 { flex: 1 1 10rem; } }
+.achivmentHeader { grid-column: 1; grid-row: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; h3 { flex: 1 1 10rem; } }
 .iconWrap {
   flex: 0 0 3.5rem; height: 3.5rem; display: grid; place-items: center;
   border: 1px solid #159fdd; border-radius: 1rem; color: #eff7ff; font-size: 1.65rem;
@@ -41,8 +45,8 @@
   transition: transform .45s, box-shadow .45s;
 }
 .metric {
-  grid-column: 2; grid-row: 2; align-self: end; justify-self: end;
-  min-width: 7.5rem; max-width: 100%; width: max-content;
+  grid-column: 2; grid-row: 1 / 3; align-self: center; justify-self: end;
+  min-width: 6rem; max-width: 100%; width: max-content;
   display: flex; flex-direction: column; align-items: center;
   text-align: center; white-space: nowrap; line-height: 1;
   transition: transform .45s;
@@ -90,6 +94,17 @@
 }
 @keyframes clockwiseBorder { to { --achievement-orbit: 360deg; } }
 @keyframes flashSweep { to { transform: translateX(130%); } }
+@media (max-width: 96rem) {
+  .achivment { padding: 1rem; }
+  .achivmentHeader {
+    flex-wrap: nowrap; gap: .5rem;
+    h3 { flex: 1 1 0; min-width: 0; font-size: 1rem; }
+  }
+  .iconWrap { flex-basis: 2.5rem; height: 2.5rem; border-radius: .75rem; font-size: 1.2rem; }
+  .metric { min-width: 5.5rem; }
+  .metricNumber { font-size: 3.5rem; }
+  .metricLabel { font-size: .6875rem; letter-spacing: .07em; }
+}
 @media (max-width: 70rem) { .container { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 52rem) {
   .achivments { padding-top: .75rem; }

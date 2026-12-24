@@ -1,12 +1,17 @@
 import React, { useEffect, useRef } from 'react';
 import styles from './Animation.module.scss';
-import aboutPhoto from '../../assets/HomePhotos/aboutPhoto1.webp';
+import aboutPhoto from '../../assets/HomePhotos/about-portrait-2026-11-11.webp';
+import { motionAudit } from '../../motion/audit';
+import { createFrameGate } from '../../motion/frameBudget';
 
 const random = (min, max) => Math.round(Math.random() * (max - min)) + min;
 
-const Animation = () => {
+const Animation = ({ active = true }) => {
   const containerRef = useRef(null);
   const canvasRef = useRef(null);
+  const activeRef = useRef(active);
+  const syncRef = useRef(null);
+  activeRef.current = active;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -14,13 +19,14 @@ const Animation = () => {
     const ctx = canvas.getContext('2d');
     if (!ctx) return undefined;
     const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const audit = motionAudit('about');
     const modestDevice = (navigator.hardwareConcurrency || 8) <= 4 ||
       (navigator.deviceMemory || 8) <= 4;
     let visible = false;
     let nearby = false;
     let frame = null;
     let previous = null;
-    let nextDraw = null;
+    const gate = createFrameGate();
     let preparation = null;
     let dirty = true;
     let virtualWidth = 0;
@@ -104,8 +110,10 @@ const Animation = () => {
       atlas.width = atlasWidth;
       atlas.height = sourceY + rowHeight;
       const paint = atlas.getContext('2d');
-      lines = beams.map(({ source, ...beam }) => {
+      lines = beams.map(({ source, x, ...beam }) => {
         paint.drawImage(source, beam.sourceX, beam.sourceY, beam.width, beam.height);
+        beam.left = Math.round(x - beam.width / 2);
+        beam.half = beam.ttl / 2;
         return beam;
       });
       sprites.clear();
@@ -115,34 +123,33 @@ const Animation = () => {
     const draw = (elapsed) => {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       ctx.save();
+      const advance = elapsed * 60 / 1000;
       for (const line of lines) {
-        line.life += elapsed * 60 / 1000;
+        line.life += advance;
         if (line.life > line.ttl) {
           line.life %= line.ttl;
-          line.x = random(0, canvas.width);
+          line.left = Math.round(random(0, canvas.width) - line.width / 2);
         }
-        const half = line.ttl / 2;
-        ctx.globalAlpha = Math.abs(((line.life + half) % line.ttl) - half) / half;
+        ctx.globalAlpha = 1 - Math.abs(line.life - line.half) / line.half;
         ctx.drawImage(atlas, line.sourceX, line.sourceY, line.width, line.height,
-          Math.round(line.x - line.width / 2), line.y, line.width, line.height);
+          line.left, line.y, line.width, line.height);
       }
       ctx.restore();
     };
 
     const loop = (time) => {
       frame = null;
-      if (!visible || document.hidden) return;
+      if (!activeRef.current || !visible || document.hidden) return;
       if (dirty) reset();
       const elapsed = previous === null ? 1000 / 60 : time - previous;
       // Smooth desktop pulsation while retaining 30 Hz on small/modest devices.
       // Schedule against a deadline, not the last RAF, to avoid a 48 Hz cadence
       // on 144 Hz displays. The life clock still uses the actual elapsed time.
-      const interval = 1000 / (modestDevice || window.innerWidth < 768 ? 30 : 60);
-      if (nextDraw === null || time >= nextDraw - .5) {
+      if (gate.due(time, modestDevice || window.innerWidth < 768 ? 30 : 60)) {
+        const sample = audit?.start(time);
         draw(Math.min(elapsed, 100));
+        audit?.end(sample, { beams: lines.length, atlasPixels: atlas.width * atlas.height });
         previous = time;
-        nextDraw = nextDraw === null ? time + interval :
-          nextDraw + Math.max(1, Math.floor((time - nextDraw) / interval) + 1) * interval;
       }
       if (!preference.matches) frame = requestAnimationFrame(loop);
     };
@@ -151,9 +158,10 @@ const Animation = () => {
       if (frame !== null) cancelAnimationFrame(frame);
       frame = null;
       previous = null;
-      nextDraw = null;
-      container.dataset.motionPaused = String(!visible || document.hidden || preference.matches);
-      if (visible && !document.hidden) frame = requestAnimationFrame(loop);
+      gate.reset();
+      container.dataset.motionPaused = String(!activeRef.current || !visible || document.hidden || preference.matches);
+      if (!activeRef.current || document.hidden) cancelPreparation();
+      if (activeRef.current && visible && !document.hidden) frame = requestAnimationFrame(loop);
     };
     const observer = new IntersectionObserver(([entry]) => {
       visible = entry.isIntersecting;
@@ -166,10 +174,10 @@ const Animation = () => {
       preparation = null;
     };
     const prepare = () => {
-      if (!('requestIdleCallback' in window) || preparation !== null || !dirty || !nearby || document.hidden) return;
+      if (!activeRef.current || !('requestIdleCallback' in window) || preparation !== null || !dirty || !nearby || document.hidden) return;
       preparation = window.requestIdleCallback(() => {
         preparation = null;
-        if (dirty && nearby && !document.hidden) reset();
+        if (activeRef.current && dirty && nearby && !document.hidden) reset();
       });
     };
     const proximityObserver = new IntersectionObserver(([entry]) => {
@@ -189,6 +197,7 @@ const Animation = () => {
     resizeObserver.observe(canvas);
     document.addEventListener('visibilitychange', sync);
     preference.addEventListener('change', sync);
+    syncRef.current = sync;
     sync();
 
     return () => {
@@ -202,8 +211,13 @@ const Animation = () => {
       sprites.clear();
       lines = [];
       atlas = null;
+      syncRef.current = null;
     };
   }, []);
+
+  // Home remains mounted behind the portal. Geometry-only visibility observers
+  // cannot detect that cover; stop drawing while retaining the expensive atlas.
+  useEffect(() => { syncRef.current?.(); }, [active]);
 
   return (
     <div ref={containerRef} className={styles.animationContainer}>

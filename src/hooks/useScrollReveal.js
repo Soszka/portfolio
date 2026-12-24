@@ -12,15 +12,16 @@ export default function useScrollReveal(refs, count) {
   useEffect(() => {
     const preference = window.matchMedia?.('(prefers-reduced-motion: reduce)');
     let observer;
+    const stop = () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', observePending);
+      preference?.removeEventListener('change', onPreferenceChange);
+    };
     const finish = () => {
       refs.current.forEach((_, index) => seen.current.add(index));
       setStates(Array.from({ length: count }, () => ({ visible: true, delay: 0 })));
-      observer?.disconnect();
+      stop();
     };
-    if (preference?.matches || !('IntersectionObserver' in window)) {
-      finish();
-      return undefined;
-    }
     const observePending = () => {
       observer?.disconnect();
       observer = new IntersectionObserver(entries => {
@@ -38,6 +39,7 @@ export default function useScrollReveal(refs, count) {
           const order = indices.indexOf(index);
           return order < 0 ? state : { visible: true, delay: Math.min(order * 140, 420) };
         }));
+        if (seen.current.size === count) stop();
       }, {
         threshold: .24,
         // Pixel margins keep the trigger consistent on tall phones and wide monitors.
@@ -48,14 +50,15 @@ export default function useScrollReveal(refs, count) {
       });
     };
     const onPreferenceChange = () => { if (preference.matches) finish(); };
+    if (seen.current.size === count) return undefined;
+    if (preference?.matches || !('IntersectionObserver' in window)) {
+      finish();
+      return undefined;
+    }
     observePending();
     window.addEventListener('resize', observePending);
     preference?.addEventListener('change', onPreferenceChange);
-    return () => {
-      observer?.disconnect();
-      window.removeEventListener('resize', observePending);
-      preference?.removeEventListener('change', onPreferenceChange);
-    };
+    return stop;
   }, [refs, count]);
 
   return states;

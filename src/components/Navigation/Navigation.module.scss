@@ -258,3 +258,60 @@ nav {
     &[aria-pressed='true'] { color: #11b5ff; }
   }
 }
+
+.resumeToast {
+  display: grid;
+  grid-template-columns: 2.25rem minmax(0, 1fr) 2.75rem;
+  gap: .75rem;
+  align-items: start;
+  width: min(100%, 24rem);
+  padding: .875rem .5rem .875rem .875rem;
+  border: 1px solid transparent;
+  border-radius: 1rem;
+  background: radial-gradient(ellipse at top left, #10203c, #04060b 65%) padding-box,
+    linear-gradient(135deg, #65deff, #146ee1 55%, #514bff) border-box;
+  box-shadow: 0 0 18px #167aff52, 0 10px 28px #000b;
+  color: #f0f7ff;
+  font-family: 'Segoe UI', Arial, sans-serif;
+  font-size: .9375rem;
+  line-height: 1.45;
+  pointer-events: auto;
+
+  strong { display: block; }
+  p { margin: .25rem 0 0; color: #bbcee4; }
+}
+
+.resumeToastIcon {
+  display: grid;
+  align-self: center;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 1px solid #2483ba;
+  border-radius: .625rem;
+  background: #0a1c33;
+  color: #8bdcff;
+}
+
+.resumeToastClose {
+  width: 2.75rem;
+  height: 2.75rem;
+  margin-top: -.25rem;
+  border: 0;
+  border-radius: .625rem;
+  background: transparent;
+  color: #bbcee4;
+  font-size: 1.125rem;
+  cursor: pointer;
+
+  &:hover, &:focus-visible { background: #102544; color: #fff; }
+  &:focus-visible { outline: 2px solid #8bdcff; outline-offset: -2px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .resumeToast { transition: none !important; }
+}
+
+@media (max-width: 1200px) {
+  .home a:nth-child(2) { left: 50%; top: 24px; transform: translateX(-50%); font-size: 1.375rem; font-weight: 800; letter-spacing: -.04em; }
+}

@@ -1,10 +1,9 @@
 import React, { lazy, Suspense, startTransition, useEffect, useLayoutEffect, useState } from 'react';
 import HomePage from './components/HomePage/HomePage';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
-import AOS from 'aos';
-import 'aos/dist/aos.css';
 import { useTranslation } from 'react-i18next';
 import { loadSkills, scheduleSkillsWarmup } from './components/Skills/preloadSkills';
+import ContactConstellation from './components/Experience/ContactConstellation';
 
 const Skills = lazy(loadSkills);
 // Projects is intentionally disabled; keep its implementation for future use.
@@ -28,20 +27,13 @@ const App = () => {
     if (!home) setPreparedHome(null);
   }, [home]);
 
-  useEffect(() => {
-    AOS.init({
-      duration: 650,
-      once: true,
-      disable: () => window.matchMedia('(prefers-reduced-motion: reduce)').matches,
-    });
-  }, []);
-
   useLayoutEffect(() => {
     window.scrollTo(0, 0);
   }, [location.pathname]);
 
   useEffect(() => {
     if (!home || location.hash !== '#contact') return;
+    if (location.state?.contactScroll && document.querySelector('[data-cinematic-effect="contact"]')) return;
     const scroll = () => document.getElementById('contact')?.scrollIntoView({
       behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start',
     });
@@ -62,10 +54,11 @@ const App = () => {
     };
     frame = requestAnimationFrame(settle);
     return () => cancelAnimationFrame(frame);
-  }, [home, location.hash, location.key]);
+  }, [home, location.hash, location.key, location.state?.contactScroll]);
 
   return (
     <main>
+      <ContactConstellation />
       <div className="home-shell" data-covered={!home || undefined}
         data-ready={Boolean(preparedHome) || undefined} data-motion-paused={!home && !preparedHome ? 'true' : undefined}
         aria-hidden={!home || undefined} inert={!home}>

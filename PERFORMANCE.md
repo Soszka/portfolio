@@ -1,5 +1,41 @@
 # Dashboard - wygląd i wydajność
 
+## Animacje i portret — 13 grudnia 2026
+
+Zachowano obie smugi, 60 cząsteczek (42 drobne, 15 większych i 3 rozbłyski), 26 ikon oraz dotychczasowe tempo animacji. Podczas sprawdzania warstw portretu jasny punkt na policzku pozostawał po wyłączeniu cząsteczek i poświaty. Znikał po ukryciu tła galaktyki. Teraz pod twarzą znajduje się granatowe tło przycięte do kształtu sylwetki, które zanika przy kołnierzu.
+
+### Wyniki porównania
+
+Porównano lokalne kompilacje produkcyjne przed zmianami i po nich. W rozdziale „Backend” przy 1280 × 720, symulowanych 4 rdzeniach i nieruchomej kamerze wykonano 360 wywołań zegara w odstępach 1/60 s. Obie wersje narysowały 180 klatek zgodnie z dotychczasowym limitem 30 aktualizacji na sekundę.
+
+| Operacja w ciągu 180 klatek | Przed | Po |
+|---|---:|---:|
+| Odczyty stylu widoczności nieaktywnych ikon | 9 900 | 0 |
+| Zapisy widoczności i przezroczystości przy stałych wartościach | 2 160 | 0 |
+| Aktualizacje położenia 6 aktywnych ikon | 1 080 | 1 080 |
+| Rysowane łuki pierścieni | 4 680 | 4 320 |
+| Wywołania `drawImage` dla gwiazd i obręczy portalu | 12 600 | 12 600 |
+
+W teście z użyciem jsdom i zastępczego kontekstu canvas porównano też sekwencje ruchu w 390 × 844 i 1280 × 720 przy 4 rdzeniach oraz w 1920 × 1080 przy 8 rdzeniach. Sumy kontrolne transformacji ikon i parametrów rysowania obrazów zgadzały się dla strony głównej oraz rozdziału „Backend” w spoczynku i podczas przewijania. Test mierzy operacje kodu. Nie obejmuje kosztu kompozycji warstw, filtrów CSS ani pracy GPU. Podgląd przeglądarkowy w trakcie końcowego porównania dostarczał obu wersjom około jednej klatki na sekundę. Nie ma wiarygodnego pomiaru poprawy FPS ani testu na fizycznie słabszym komputerze.
+
+Główny plik JavaScript po gzip zmalał z 223,77 do 197,13 kB (o 11,9%). Osobny moduł „Umiejętności” wzrósł z 7,67 do 8,02 kB. Kafelki korzystają bezpośrednio ze stałych danych i tłumaczeń, dzięki czemu strona przy starcie pomija inicjalizację zbędnego magazynu Redux i importy starszych materiałów.
+
+### Pozostałe zmiany i weryfikacja
+
+- Portal przetwarza tylko aktywną grupę ikon i dołącza ikony strony głównej przy powrocie. Gdy kamera stoi, zachowuje położenie gwiazd i nadal animuje ich jasność. Zmiana rozmiaru okna i ruch kamery odświeżają pozycje.
+- Na stronie głównej ikony na tej samej orbicie współdzielą obliczenia. Skaner rzadziej zmienia kolor rysowania. Smugi w sekcji „O mnie” mają wstępnie obliczone położenia i połowy czasu trwania.
+- Liczniki poza ekranem i pod portalem wstrzymują pracę. Po powrocie uwzględniają czas, który upłynął. Odsłonięte sekcje kończą obserwację wejścia. Ukryte animacje zwalniają wskazówki `will-change`.
+- Przewijanie do kontaktu ponownie mierzy cel po zmianach układu i na końcu ruchu. W przeglądarkach bez `ResizeObserver` zachowano pomiar co klatkę.
+- Przeszło 76 testów w 14 zestawach oraz kompilacja produkcyjna. W przeglądarce sprawdzono portret, wejście do „Umiejętności” i powrót. Opcjonalny pomiar pod `/?perf=animations` uwzględnia teraz również przerwy powyżej 250 ms między klatkami widocznej karty w polu `browserFrames`. Podczas zwykłych wizyt skrypt pomiarowy się nie ładuje.
+
+## Audyt wszystkich aktywnych animacji — 1 listopada 2026
+
+Zoptymalizowano skaner i BS: stałe dane cząsteczek, buforowane poświaty/gradienty, mniej zmian stylów i rysowania niewidocznych elementów. Pasek skanera ma 12 zamiast 36 px. Mobilny i słabszy profil korzystają z 30 aktualizacji/s oraz mniejszej liczby punktów; słabszy profil ma DPR do 1 i jedną małą poświatę skanera. Scroll kontaktu nadal pracuje w każdym RAF i kończy się na tej samej klatce co BS.
+
+Portal, mały Splash i O mnie korzystają z harmonogramu kolejnych terminów klatek, poprawnego również przy 75/144 Hz. Mocny desktop zachowuje natywne odświeżanie ikon. Niewidoczny portret portalu nie dostaje zmian geometrii; `will-change` jest ograniczone do aktywnych ikon. O mnie zatrzymuje RAF i przygotowanie atlasu, gdy zachowaną stronę główną zasłania portal, i ponownie używa tego atlasu po powrocie. Usunięto nieużywaną na aktywnych stronach inicjalizację AOS i jego CSS.
+
+67 testów w 13 zestawach i build produkcyjny przeszły. Porównanie produkcyjne 1280 × 720: średni koszt JS skanera 2,147 → 0,578 ms, BS 1,287 → 1,224 ms, portalu 0,601 → 0,505 ms. To czas pracy renderera w JS, nie pełny koszt GPU ani gwarancja FPS. Sprawdzono również widok 390 × 844 i symulowany w testach profil 4-rdzeniowego urządzenia. Nie wykonano nowego testu fizycznie słabego sprzętu ani throttlingu CPU. Pełny zakres, ograniczenia, surowe wyniki i obrazy: [raport audytu](output/performance-2026-11-01/README.md). Starsze wpisy poniżej opisują wcześniejsze etapy.
+
 ## Splash, O mnie i Moja podróż — 22 października 2026
 
 - Splash aktualizuje ruch zgodnie z odświeżaniem monitora na desktopie. Poprzedni sztywny próg 60 Hz potrafił pomijać całe klatki na monitorach 75/120/144 Hz. Zachowano limit 30 Hz na małych ekranach i urządzeniach zgłaszających mało rdzeni lub pamięci. Spoczywające sprężyny ikon nie są integrowane; stan aktywnego kursora nie jest ponownie zapisywany do DOM przy każdym ruchu myszy. Orbity, prędkość, ikony i reakcja na kursor pozostają takie same.
@@ -41,7 +77,7 @@ Tekstura świetlnego pierścienia jest rysowana jednorazowo i ponownie wykorzyst
 
 Weryfikacja końcowa: 12 testów przeszło, kompilacja produkcyjna zakończona poprawnie. Nowy moduł podróży: 6,55 kB JavaScript i 3,33 kB CSS po gzip, ładowane przy wejściu na routing.
 
-Routing /skills zastępuje dawną karuzelę podróżą sterowaną natywnym przewijaniem. Wejście z hero lub nawigacji przekazuje położenie portalu; środek sceny przesuwa się do centrum, a portret zanika. Trzy etapy (Frontend, Backend, DevOps) mają opisy PL/EN, własne kolory i ikony projektowane perspektywicznie. Dostępne są skróty etapów, ponowne rozpoczęcie i powrót na stronę główną. Przycisk hero prowadzi teraz do umiejętności, a link Projektów usunięto z nawigacji.
+Routing /skills zastępuje dawną karuzelę podróżą sterowaną natywnym przewijaniem. Wejście z hero lub nawigacji przekazuje położenie portalu; środek sceny przesuwa się do centrum, a portret zanika. Trzy etapy (Frontend, Backend, CI / CD) mają opisy PL/EN, własne kolory i ikony projektowane perspektywicznie. Dostępne są skróty etapów, ponowne rozpoczęcie i powrót na stronę główną. Przycisk hero prowadzi teraz do umiejętności, a link Projektów usunięto z nawigacji.
 
 Brak nowych zależności. Moduł pozostaje ładowany na żądanie. Jedna pętla requestAnimationFrame aktualizuje kamerę i transformacje 21 ikon; stan React zmienia się wyłącznie przy zmianie etapu. Gwiazdy korzystają ze wspólnego, buforowanego obrazu poświaty. Rozdzielczość canvas ograniczono do DPR 1–1,5, liczbę gwiazd do 95/160, a renderowanie do 30 klatek na małych ekranach lub słabszych urządzeniach (60 na pozostałych). Po ukryciu karty pętla jest zatrzymywana, a po opuszczeniu routingu usuwane są obserwatory zdarzeń i zaplanowana klatka.
 

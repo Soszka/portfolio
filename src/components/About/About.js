@@ -9,7 +9,7 @@ import useMotionVisibility from '../../hooks/useMotionVisibility';
 import useScrollReveal from '../../hooks/useScrollReveal';
 import { useTranslation } from 'react-i18next';
 const stats = [['programming', faCode], ['frontend', faDesktop], ['backend', faDatabase]];
-const About = () => {
+const About = ({ active = true }) => {
   const motionRef = useRef(null);
   const revealRefs = useRef([]);
   const revealStates = useScrollReveal(revealRefs, 6);
@@ -39,7 +39,7 @@ const About = () => {
       </div>
       <div className={styles.portraitReveal} ref={element => { revealRefs.current[2] = element; }}
         data-reveal-part="portrait" data-revealed={revealStates[2].visible} style={{ '--reveal-delay': `${revealStates[2].delay}ms` }}>
-        <Animation />
+        <Animation active={active} />
       </div>
     </div>
   </section>;

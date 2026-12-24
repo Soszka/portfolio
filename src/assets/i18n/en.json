@@ -6,7 +6,9 @@
   "navigation.link.resume": "RESUME",
   "navigation.link.home": "HOME",
   "navigation.switch.language": "Switch to Polish",
-  "navigation.download.resume": "Download resume",
+  "navigation.resumeNotice.title": "Resume temporarily unavailable",
+  "navigation.resumeNotice.message": "My resume is out of date.",
+  "navigation.resumeNotice.dismiss": "Dismiss notification",
   "splash.hello.world": "Hello World",
   "splash.availability": "OPEN TO COLLABORATION",
   "splash.my.name": "My name is",
@@ -17,22 +19,22 @@
   "app.loading": "Loading page…",
   "achivements.studies.title": "Studies",
   "achivements.studies.statLabel": "fields",
-  "achivements.studies.description": "Two completed fields of study where my passion for front-end development began.",
+  "achivements.studies.description": "Two completed degrees form the foundation of my growth in IT.",
   "achivements.projects.title": "Projects",
   "achivements.projects.statLabel": "projects",
-  "achivements.projects.description": "Many projects, from small websites to more advanced applications.",
+  "achivements.projects.description": "Six commercial projects gave me practical experience.",
   "achivements.courses.title": "Courses",
   "achivements.courses.statLabel": "courses",
-  "achivements.courses.description": "Online courses that significantly deepened my web development knowledge.",
+  "achivements.courses.description": "Numerous online courses helped me develop my technical skills.",
   "achivements.technologies.title": "Technologies",
   "achivements.technologies.statLabel": "technologies",
-  "achivements.technologies.description": "Nineteen technologies and tools I have learned, while continuously improving my skills.",
+  "achivements.technologies.description": "I use modern technologies to build applications.",
   "achivements.internship.title": "Internship",
   "achivements.internship.statLabel": "months",
-  "achivements.internship.description": "An 11-month internship and commercial experience that helped me grow in web development.",
+  "achivements.internship.description": "I gained my first experience in an international team.",
   "achivements.experience.title": "Experience",
   "achivements.experience.statLabel": "years",
-  "achivements.experience.description": "More than two years have passed since I published my first application, helping me gain valuable experience.",
+  "achivements.experience.description": "I have been developing commercial web applications for over two years.",
   "about.title": "About me",
   "about.description": "I completed two different fields of study and earned the titles of Engineer and Project Manager. My interest in programming and frontend technologies started during that period. After graduation, I expanded my web development knowledge through many online courses and by creating my own concepts, which you can find in the projects section. This allowed me to learn a variety of frontend technologies and gain the skills required to build modern user interfaces. In private life, I strongly focus on self-development and effective time management. I believe that disciplined time management and consistency are the keys to continuous growth.",
   "journey": {
@@ -41,12 +43,12 @@
       "studies": {
         "title": "Studies",
         "date": "until 2021",
-        "description": "Two completed degrees gave me a solid technical foundation and a broader perspective on building applications."
+        "description": "My two degrees gave me a solid technical foundation for building web applications."
       },
       "courses": {
-        "title": "Courses",
+        "title": "Online courses",
         "date": "since 2022",
-        "description": "A bootcamp and online courses developed my web skills. I put each new concept into practice by building my own apps."
+        "description": "Online courses helped me develop web skills that I then used to build my own apps."
       },
       "projects": {
         "title": "Projects",
@@ -55,12 +57,12 @@
       "internship": {
         "title": "Internship",
         "date": "2024",
-        "description": "An 11-month internship gave me my first commercial experience, developing applications and collaborating with a team."
+        "description": "I gained my first commercial experience building apps in an 11-month internship."
       },
       "work": {
         "title": "Work",
         "date": "2025 – present",
-        "description": "As a Software Engineer, I build real products, connecting polished interfaces with application logic and integrations."
+        "description": "As a Software Engineer, I build user interfaces, application logic and integrations."
       }
     },
     "button": {
@@ -168,7 +170,7 @@
   "about.stats.frontend.title": "Frontend Developer",
   "about.stats.frontend.detail": "professionally since 2024",
   "about.stats.backend.title": "Backend Developer",
-  "about.stats.backend.detail": "professionally since 2028",
+  "about.stats.backend.detail": "professionally since 2027",
   "expertise": {
     "title": "From interface to system",
     "subtitle": "I design solutions from the user experience to logic, data and integrations.",

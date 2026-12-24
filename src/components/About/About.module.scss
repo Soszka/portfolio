@@ -100,13 +100,12 @@
     background: conic-gradient(transparent 0deg 220deg, #0873d400 260deg, #169cffb3 302deg,
       #c8f5ff 320deg, #4abfffcc 330deg, transparent 355deg);
     transform: translate(-50%, -50%) rotate(0deg);
-    will-change: transform;
     animation: aboutCardOrbit 8s linear infinite;
   }
 }
 @keyframes aboutCardOrbit { to { transform: translate(-50%, -50%) rotate(360deg); } }
 
-.about[data-motion-paused='true'] .cardOrbit::before { animation-play-state: paused; }
+.about[data-motion-paused='false'] .cardOrbit::before { will-change: transform; }
 
 .paragraphs {
   position: relative;

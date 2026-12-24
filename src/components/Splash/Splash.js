@@ -1,16 +1,23 @@
-import { technologyIcons } from './technologyIcons';
+import {
+  technologyIcons, technologyOrbitCenter, technologyOrbitLanes, technologyOrbitScale, technologyOrbitTilt, TechnologyGlyph,
+} from './technologyIcons';
 import styles from './Splash.module.scss';
 import cursorStyles from './MagneticCursor.module.scss';
 import Achivments from '../Achivments/Achivments';
 import splashPhoto from '../../assets/HomePhotos/heroPortraitExact.webp';
 import Navigation from '../Navigation/Navigation';
 import Button from '@mui/material/Button';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { useTranslation } from 'react-i18next';
 import { useLayoutEffect, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import usePortalNavigation from '../Skills/usePortalNavigation';
 import { warmSkills } from '../Skills/preloadSkills';
+import HologramPortrait from '../Experience/HologramPortrait';
+import { motionAudit } from '../../motion/audit';
+import { createFrameGate } from '../../motion/frameBudget';
+
+const { x: centerX, y: centerY } = technologyOrbitCenter;
+const { cos: orbitCos, sin: orbitSin } = technologyOrbitTilt;
 
 const Splash = ({ active = true, orbitHandoff }) => {
   const { state } = useLocation();
@@ -37,10 +44,13 @@ const Splash = ({ active = true, orbitHandoff }) => {
     );
     const cursor = stage.querySelector('[data-field-cursor]');
     const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const audit = motionAudit('icons');
+    const gate = createFrameGate();
     let reducedMotion = motionPreference.matches;
     const modestDevice = (navigator.hardwareConcurrency || 8) <= 4 ||
       (navigator.deviceMemory || 8) <= 4;
     let particles = [];
+    const breathing = new Array(technologyOrbitLanes.length);
     let stageWidth = 0;
     let stageHeight = 0;
     let frameId = null;
@@ -75,25 +85,17 @@ const Splash = ({ active = true, orbitHandoff }) => {
       const nextHeight = stage.clientHeight;
       if (!nextWidth || !nextHeight) return;
       compactMotion = window.innerWidth <= 768;
+      if (stageWidth === nextWidth && stageHeight === nextHeight) return;
       // Scale with the field, including large monitors; keep the laptop proportions.
-      const scale = Math.max(0.54, Math.min(nextWidth / 720, nextHeight / 620) * 1.08);
+      const scale = technologyOrbitScale(nextWidth, nextHeight);
 
       if (!particles.length) {
         particles = technologyIcons.map((icon, index) => {
-          const lane = index % 3;
-          const phase = (Math.floor(index / 3) / 9) * Math.PI * 2 + lane * .23 - Math.PI / 2;
-          const angle = phase + motionTime * .14;
-          const depth = [0.82, 0.96, 1.12][lane];
-          const orbitX = 0.24 + lane * 0.095;
-          const orbitY = 0.205 + lane * 0.098;
-          const tilt = -0.12;
-          const orbitCos = Math.cos(tilt);
-          const orbitSin = Math.sin(tilt);
+          const { lane, orbitAngle: phase } = icon;
+          const { x: orbitX, y: orbitY, depth } = technologyOrbitLanes[lane];
           const radius = (icon.size * scale * depth) / 2;
 
           return {
-            x: nextWidth * (.5 + Math.cos(angle) * orbitX * orbitCos - Math.sin(angle) * orbitY * orbitSin),
-            y: nextHeight * (.49 + Math.cos(angle) * orbitX * orbitSin + Math.sin(angle) * orbitY * orbitCos),
             phase,
             offsetX: 0,
             offsetY: 0,
@@ -102,19 +104,15 @@ const Splash = ({ active = true, orbitHandoff }) => {
             nextBounce: 0,
             orbitX,
             orbitY,
-            orbitCos,
-            orbitSin,
             lane,
             depth,
             radius,
-            rotation: (index % 5 - 2) * 7,
+            upright: icon.upright,
             seed: index * 1.731 + 0.4,
           };
         });
       } else if (stageWidth && stageHeight) {
         particles.forEach((particle, index) => {
-          particle.x = (particle.x / stageWidth) * nextWidth;
-          particle.y = (particle.y / stageHeight) * nextHeight;
           particle.offsetX *= nextWidth / stageWidth;
           particle.offsetY *= nextHeight / stageHeight;
           particle.velocityX *= nextWidth / stageWidth;
@@ -141,16 +139,12 @@ const Splash = ({ active = true, orbitHandoff }) => {
 
       // Follow the display on desktop. A hard 60 Hz gate discards whole frames
       // at 75/120/144 Hz and produces an uneven cadence even with spare CPU time.
-      const minimumFrameTime = compactMotion || modestDevice ? 1000 / 30 : 0;
-      if (
-        minimumFrameTime &&
-        lastRenderedTime &&
-        time - lastRenderedTime < minimumFrameTime - 1
-      ) {
+      if (!gate.due(time, compactMotion || modestDevice ? 30 : 0)) {
         frameId = window.requestAnimationFrame(animateField);
         return;
       }
 
+      const sample = audit?.start(time);
       // Coalesce high-frequency mouse events into one layout read per rendered frame.
       const pointer = pointerRef.current;
       if (pointer.dirty) {
@@ -168,18 +162,21 @@ const Splash = ({ active = true, orbitHandoff }) => {
 
       const steps = Math.max(1, Math.ceil(deltaTime / .012));
       const dt = deltaTime / steps;
-      const breathing = [0, 1, 2].map(lane => 1 + Math.sin(motionTime * .65 + lane) * .008);
+      for (let lane = 0; lane < breathing.length; lane++) {
+        breathing[lane] = 1 + Math.sin(motionTime * .65 + lane) * .008;
+      }
+      const pointerRange = Math.min(stageWidth, stageHeight) * .12;
 
       particles.forEach((particle, index) => {
-        // Nine evenly spaced slots per lane share one clock: they cannot bunch up
+        // Evenly spaced slots per lane share one clock: they cannot bunch up
         // or overtake each other. Cursor offsets never alter the orbital phase.
         const angle = particle.phase + motionTime * .14;
-        const { orbitX, orbitY, orbitCos, orbitSin } = particle;
+        const { orbitX, orbitY } = particle;
         const breathe = breathing[particle.lane];
         const cos = Math.cos(angle);
         const sin = Math.sin(angle);
-        const baseX = stageWidth * (.5 + (cos * orbitX * orbitCos - sin * orbitY * orbitSin) * breathe);
-        const baseY = stageHeight * (.49 + (cos * orbitX * orbitSin + sin * orbitY * orbitCos) * breathe);
+        const baseX = stageWidth * (centerX + (cos * orbitX * orbitCos - sin * orbitY * orbitSin) * breathe);
+        const baseY = stageHeight * (centerY + (cos * orbitX * orbitSin + sin * orbitY * orbitCos) * breathe);
         if (reducedMotion) {
           particle.offsetX = particle.offsetY = 0;
           particle.velocityX = particle.velocityY = 0;
@@ -189,9 +186,9 @@ const Splash = ({ active = true, orbitHandoff }) => {
           if (pointer.active && motionTime >= particle.nextBounce) {
             const dx = baseX + particle.offsetX - pointer.x;
             const dy = baseY + particle.offsetY - pointer.y;
-            const distance = Math.hypot(dx, dy);
-            const reach = particle.radius + Math.min(stageWidth, stageHeight) * .12;
-            if (distance < reach) {
+            const reach = particle.radius + pointerRange;
+            if (dx * dx + dy * dy < reach * reach) {
+              const distance = Math.hypot(dx, dy);
               const nx = distance > .01 ? dx / distance : Math.cos(particle.seed);
               const ny = distance > .01 ? dy / distance : Math.sin(particle.seed);
               const kick = particle.radius * (14 + 14 * (1 - distance / reach));
@@ -224,14 +221,15 @@ const Splash = ({ active = true, orbitHandoff }) => {
             particle.velocityY *= -.55;
           }
         }
-        particle.x = baseX + particle.offsetX;
-        particle.y = baseY + particle.offsetY;
-        particle.rotation = (index % 3 - 1) * 5 + Math.sin(motionTime * .6 + particle.seed) * 3
+        const x = baseX + particle.offsetX;
+        const y = baseY + particle.offsetY;
+        const rotation = particle.upright ? 0 : (index % 3 - 1) * 5 + Math.sin(motionTime * .6 + particle.seed) * 3
           + Math.max(-18, Math.min(18, particle.velocityX / particle.radius));
         const node = iconNodes[index];
-        node.style.transform = `translate3d(${particle.x - particle.radius}px, ${particle.y - particle.radius}px, 0) rotate(${particle.rotation}deg)`;
+        node.style.transform = `translate3d(${x - particle.radius}px, ${y - particle.radius}px, 0) rotate(${rotation}deg)`;
       });
 
+      audit?.end(sample, { icons: particles.length });
       if (!reducedMotion) {
         frameId = window.requestAnimationFrame(animateField);
       }
@@ -248,6 +246,7 @@ const Splash = ({ active = true, orbitHandoff }) => {
       if (frameId !== null) window.cancelAnimationFrame(frameId);
       frameId = null;
       lastRenderedTime = 0;
+      gate.reset();
       // Reduced motion draws one static frame, then leaves the animation loop stopped.
       if (running) frameId = window.requestAnimationFrame(animateField);
     }
@@ -351,6 +350,7 @@ const Splash = ({ active = true, orbitHandoff }) => {
           <div
             ref={imageStageRef}
             className={styles.imageStage + ' ' + cursorStyles.field}
+            style={{ '--cutout': `url("${splashPhoto}")` }}
             data-chaos-field
             onPointerMove={handlePointerMove}
             onPointerLeave={resetPointerPosition}
@@ -358,58 +358,15 @@ const Splash = ({ active = true, orbitHandoff }) => {
             <span className={cursorStyles.cursor} data-field-cursor aria-hidden="true"><i /><i /></span>
             <span className={styles.photoGlow} aria-hidden="true" />
             <span className={styles.magneticMist} aria-hidden="true" />
-            <svg className={styles.orbits} viewBox="0 0 800 800" aria-hidden="true">
-              <defs>
-                <radialGradient id="splash-star-light">
-                  <stop stopColor="#fff" />
-                  <stop offset=".15" stopColor="#b9ecff" />
-                  <stop offset=".35" stopColor="#189fff" stopOpacity=".7" />
-                  <stop offset="1" stopColor="#008cff" stopOpacity="0" />
-                </radialGradient>
-                {[0, 1, 2, 3, 4].map(index => (
-                  <linearGradient key={index} id={`splash-orbit-light-${index}`} x1="0" y1="0" x2="1" y2="1" gradientTransform={`rotate(${index * 67} .5 .5)`}>
-                    <stop stopColor="#1384e9" stopOpacity=".04" />
-                    <stop offset=".19" stopColor="#168fe9" stopOpacity=".22" />
-                    <stop offset=".38" stopColor="#48baff" stopOpacity=".52" />
-                    <stop offset=".54" stopColor="#0874d3" stopOpacity=".05" />
-                    <stop offset=".73" stopColor="#0874d3" stopOpacity=".02" />
-                    <stop offset=".89" stopColor="#22a2fa" stopOpacity=".32" />
-                    <stop offset="1" stopColor="#1384e9" stopOpacity=".08" />
-                  </linearGradient>
-                ))}
-              </defs>
-              <g fill="none">
-                {[143, 207, 268, 326, 392].map((radius, index) => (
-                  <circle key={radius} cx="400" cy="400" r={radius} stroke={`url(#splash-orbit-light-${index})`} strokeWidth={index % 2 ? '.85' : '.65'} />
-                ))}
-              </g>
-              <g fill="#b8edff">
-                {[0, 1, 2, 3, 4].map(group => (
-                  <g key={group} className={styles.starGroup} style={{ '--twinkle-duration': `${4.8 + group * .7}s`, '--twinkle-delay': `${group * -1.7}s` }}>
-                    {Array.from({ length: 13 }, (_, item) => {
-                      const index = item * 5 + group;
-                      const radius = 95 + Math.sqrt(((index * 37) % 67) / 67) * 295;
-                      const x = 400 + radius * Math.cos(index * 2.39996);
-                      const y = 400 + radius * Math.sin(index * 2.39996);
-                      return <g key={index}>
-                        <circle cx={x} cy={y} r={index % 4 === 0 ? 11 : 6} fill="url(#splash-star-light)" />
-                        <circle cx={x} cy={y} r={index % 4 === 0 ? 1.5 : .75} />
-                      </g>;
-                    })}
-                  </g>
-                ))}
-              </g>
-            </svg>
 
-            {technologyIcons.map((icon, index) => {
-              const IconComponent = icon.component;
-
-              return (
+            <div className={styles.iconField}>
+              {technologyIcons.map((icon, index) => (
                 <span
                   key={icon.name}
                   className={styles.techIcon}
                   data-magnetic-icon
                   data-technology={icon.name}
+                  data-flat-glyph={icon.upright || undefined}
                   title={icon.name}
                   style={{
                     '--tech-color': icon.color,
@@ -417,26 +374,19 @@ const Splash = ({ active = true, orbitHandoff }) => {
                   }}
                 >
                   <span className={styles.techIconCore}>
-                    {icon.src && <img src={icon.src} alt="" />}
-                    {icon.brandIcon && (
-                      <FontAwesomeIcon icon={icon.brandIcon} aria-hidden="true" />
-                    )}
-                    {IconComponent && <IconComponent />}
+                    <TechnologyGlyph icon={icon} />
                   </span>
                 </span>
-              );
-            })}
+              ))}
+            </div>
 
             <div className={styles.image}>
               <span className={styles.portraitHalo} aria-hidden="true" />
-              <img
+              <HologramPortrait
                 className={styles.personPhoto}
                 alt={t('splash.socha')}
                 src={splashPhoto}
-                width="861"
-                height="1000"
-                fetchPriority="high"
-                decoding="async"
+                active={active}
               />
             </div>
 
@@ -456,7 +406,7 @@ const Splash = ({ active = true, orbitHandoff }) => {
           </div>
         </div>
       </section>
-      <Achivments />
+      <Achivments active={active} />
     </div>
   );
 };

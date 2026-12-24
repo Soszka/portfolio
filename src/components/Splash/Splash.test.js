@@ -53,8 +53,10 @@ const tick = (time) => act(() => {
 
 test('a retained home stops while covered and keeps its running orbit when the return completes', () => {
   const view = (active, orbitClock) => <MemoryRouter><Splash active={active} orbitHandoff={{ orbitClock }} /></MemoryRouter>;
-  const { rerender, unmount } = render(view(true, 0));
+  const { container, rerender, unmount } = render(view(true, 0));
   const icon = screen.getByTitle('Sass');
+  expect(container.querySelector('[data-technology="IntelliJ IDEA"] img')).not.toBeNull();
+  expect(container.querySelector('[data-technology="VS Code"]')).toBeNull();
   tick(20);
   rerender(view(false, 0));
   expect(frames.size).toBe(0);
@@ -115,22 +117,57 @@ test('desktop motion follows a 120 Hz display without skipping alternate frames'
   }
 });
 
+test('the modest device budget keeps the same orbit and pauses the entire portrait offscreen', () => {
+  jest.spyOn(navigator, 'hardwareConcurrency', 'get').mockReturnValue(4);
+  const { container } = render(<MemoryRouter><Splash /></MemoryRouter>);
+  const field = container.querySelector('[data-chaos-field]');
+  const icon = screen.getByTitle('Sass');
+  expect(field.querySelectorAll('[data-kind]')).toHaveLength(60);
+  tick(100);
+  const start = icon.style.transform;
+  tick(116);
+  expect(icon.style.transform).toBe(start);
+  tick(134);
+  expect(icon.style.transform).not.toBe(start);
+  act(() => intersections[0].callback([{ isIntersecting: false }]));
+  expect(field.dataset.motionPaused).toBe('true');
+  expect(frames.size).toBe(0);
+  act(() => intersections[0].callback([{ isIntersecting: true }]));
+  expect(field.dataset.motionPaused).toBe('false');
+  expect(frames.size).toBe(1);
+});
+
 test('ordered orbits keep moving through the centre without bunching up', () => {
   const { container } = render(<MemoryRouter><Splash /></MemoryRouter>);
   const icons = [...container.querySelectorAll('[data-magnetic-icon]')];
+  const jenkins = icons.findIndex(icon => icon.title === 'Jenkins');
+  const postgres = icons.findIndex(icon => icon.title === 'PostgreSQL');
   const centralPasses = new Set();
-  const angle = icon => {
+  const circle = icon => {
     const [x, y] = icon.style.transform.match(/translate3d\(([-\d.]+)px, ([-\d.]+)px/).slice(1).map(Number);
     const radius = parseFloat(icon.style.width) / 2;
-    if (Math.abs(x + radius - 360) < 120 && Math.abs(y + radius - 304) < 125) {
+    return { x: x + radius, y: y + radius, radius };
+  };
+  const angle = icon => {
+    const { x, y } = circle(icon);
+    if (Math.abs(x - 360) < 120 && Math.abs(y - 304) < 125) {
       centralPasses.add(icon.title);
     }
-    return Math.atan2(y + radius - 620 * .49, x + radius - 360);
+    return Math.atan2(y - 620 * .49, x - 360);
   };
   tick(20);
+  const featured = ['JavaScript', 'TypeScript', 'Angular', 'Java', 'Spring'];
+  const largestOtherRadius = Math.max(...icons.filter(icon => !featured.includes(icon.title))
+    .map(icon => circle(icon).radius));
+  featured.forEach(name => {
+    const { x, y, radius } = circle(screen.getByTitle(name));
+    expect(radius).toBeGreaterThan(largestOtherRadius);
+    expect(Math.hypot(x / 720 - .5, y / 620 - .49)).toBeGreaterThan(.39);
+  });
   let previous = icons.map(angle);
   const travelled = icons.map(() => 0);
   let minimumClearance = Infinity;
+  let jenkinsClearance = Infinity;
   for (let time = 60; time <= 30020; time += 40) {
     tick(time);
     icons.forEach((icon, index) => {
@@ -139,36 +176,37 @@ test('ordered orbits keep moving through the centre without bunching up', () => 
       travelled[index] += Math.atan2(Math.sin(delta), Math.cos(delta));
       previous[index] = next;
     });
-    const circles = icons.map(icon => {
-      const [x, y] = icon.style.transform.match(/translate3d\(([-\d.]+)px, ([-\d.]+)px/).slice(1).map(Number);
-      const radius = parseFloat(icon.style.width) / 2;
-      return { x: x + radius, y: y + radius, radius };
-    });
+    const circles = icons.map(circle);
     for (let a = 0; a < circles.length; a++) {
       for (let b = a + 1; b < circles.length; b++) {
-        minimumClearance = Math.min(minimumClearance,
-          Math.hypot(circles[a].x - circles[b].x, circles[a].y - circles[b].y) /
-          (circles[a].radius + circles[b].radius));
+        const clearance = Math.hypot(circles[a].x - circles[b].x, circles[a].y - circles[b].y) /
+          (circles[a].radius + circles[b].radius);
+        minimumClearance = Math.min(minimumClearance, clearance);
+        if ((a === jenkins && b === postgres) || (a === postgres && b === jenkins)) {
+          jenkinsClearance = Math.min(jenkinsClearance, clearance);
+        }
       }
     }
   }
   expect(travelled.filter(radians => radians > 2).length).toBeGreaterThan(18);
   expect(centralPasses.size).toBeGreaterThan(4);
   expect(minimumClearance).toBeGreaterThan(1);
+  expect(jenkinsClearance).toBeGreaterThan(3);
+  expect(jenkinsClearance).toBeLessThan(Infinity);
   expect(frames.size).toBe(1);
 });
 
-test.each([20, 40])('cursor kicks icons clearly and they recover their moving slots (%i ms frames)', (interval) => {
+test.each([['Sass', 20], ['Sass', 40], ['Jenkins', 20]])('%s recoils and recovers its moving slot (%i ms frames)', (name, interval) => {
   const position = icon => icon.style.transform
     .match(/translate3d\(([-\d.]+)px, ([-\d.]+)px/).slice(1).map(Number);
   const baseline = render(<MemoryRouter><Splash /></MemoryRouter>);
   tick(20);
-  const initial = position(screen.getByTitle('Sass'));
-  const radius = parseFloat(screen.getByTitle('Sass').style.width) / 2;
+  const initial = position(screen.getByTitle(name));
+  const radius = parseFloat(screen.getByTitle(name).style.width) / 2;
   const samples = [];
   for (let time = 20 + interval; time <= 6020; time += interval) {
     tick(time);
-    samples.push(position(screen.getByTitle('Sass')));
+    samples.push(position(screen.getByTitle(name)));
   }
   baseline.unmount();
 
@@ -184,12 +222,13 @@ test.each([20, 40])('cursor kicks icons clearly and they recover their moving sl
   for (let time = 20 + interval; time <= 6020; time += interval) {
     tick(time);
     if (sample === 0) fireEvent.pointerLeave(field);
-    const current = position(screen.getByTitle('Sass'));
+    const current = position(screen.getByTitle(name));
     finalDisplacement = Math.hypot(current[0] - samples[sample][0], current[1] - samples[sample][1]);
     maximumDisplacement = Math.max(maximumDisplacement, finalDisplacement);
     sample++;
   }
   expect(maximumDisplacement).toBeGreaterThan(radius * 2);
+  expect(field.querySelector('[data-magnetic-icon] a')).toBeNull();
   expect(finalDisplacement).toBeLessThan(1);
   expect(frames.size).toBe(1);
 });
@@ -242,7 +281,7 @@ test('about animation caches its beams and does no drawing outside the viewport 
     createLinearGradient: jest.fn(() => ({ addColorStop: jest.fn() })),
   };
   jest.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context);
-  const { unmount } = render(<Animation />);
+  const { unmount, rerender } = render(<Animation />);
   expect(frames.size).toBe(0);
   expect(context.createLinearGradient).not.toHaveBeenCalled();
 
@@ -287,6 +326,16 @@ test('about animation caches its beams and does no drawing outside the viewport 
     preference.dispatchEvent(new Event('change'));
   });
   expect(frames.size).toBe(1);
+  const cachedGradients = context.createLinearGradient.mock.calls.length;
+  rerender(<Animation active={false} />);
+  expect(frames.size).toBe(0);
+  const coveredDraws = context.drawImage.mock.calls.length;
+  tick(200);
+  expect(context.drawImage).toHaveBeenCalledTimes(coveredDraws);
+  rerender(<Animation active />);
+  tick(240);
+  expect(context.drawImage.mock.calls.length).toBeGreaterThan(coveredDraws);
+  expect(context.createLinearGradient).toHaveBeenCalledTimes(cachedGradients);
   unmount();
   expect(frames.size).toBe(0);
   expect(intersections[0].disconnect).toHaveBeenCalled();

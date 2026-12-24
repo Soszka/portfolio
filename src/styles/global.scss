@@ -45,4 +45,5 @@ html {
 [data-motion-paused='true'] *::before,
 [data-motion-paused='true'] *::after {
   animation-play-state: paused !important;
+  will-change: auto !important;
 }

@@ -1,33 +1,32 @@
 import LanguageButton from './LanguageButton';
 import styles from './Navigation.module.scss';
 import { Link, NavLink, useLocation } from 'react-router-dom';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import clsx from 'clsx';
 import Button from '@mui/material/Button';
-import Tooltip from '@mui/material/Tooltip';
+import Snackbar from '@mui/material/Snackbar';
+import { faFileLines, faXmark } from '@fortawesome/free-solid-svg-icons';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { useTranslation } from 'react-i18next';
 import usePortalNavigation from '../Skills/usePortalNavigation';
 import { warmSkills } from '../Skills/preloadSkills';
-
-const HtmlTooltip = props => <Tooltip {...props} slotProps={{
-  tooltip: { sx: {
-    backgroundColor: '#f5f5f9',
-    color: 'rgba(0, 0, 0, 0.87)',
-    fontSize: '13px',
-    border: '1px solid #dadde9',
-  } },
-}} />;
+import BrandLogo from '../Experience/BrandLogo';
+import { requestContactScroll } from '../Experience/events';
 
 const Navigation = ({ cinematic = false }) => {
   const enterPortal = usePortalNavigation();
   const location = useLocation();
   const [menuClosed, setMenuClosed] = useState(true);
+  const [resumeNotice, setResumeNotice] = useState(0);
+  const resumeButton = useRef(null);
   const { t, i18n } = useTranslation();
   const currentLang = (i18n.resolvedLanguage || i18n.language || 'pl')
     .slice(0, 2)
     .toLowerCase();
 
   useEffect(() => {
+    setResumeNotice(0);
     const handleResize = () => {
       const currentWidth = window.innerWidth;
       if (currentWidth <= 1200) {
@@ -61,6 +60,11 @@ const Navigation = ({ cinematic = false }) => {
     },
     []
   );
+
+  const dismissResumeNotice = (event) => {
+    setResumeNotice(0);
+    if (event?.target?.closest?.(`.${styles.resumeToast}`)) resumeButton.current?.focus();
+  };
 
   const navItems = [
     {
@@ -100,7 +104,8 @@ const Navigation = ({ cinematic = false }) => {
       )}
     >
       <div className={styles.home}>
-        <Link to="/">bartlomiejsocha.pl</Link>
+        <BrandLogo />
+        <BrandLogo aria-label="bartlomiejsocha.pl">BS</BrandLogo>
       </div>
       <button
         type="button"
@@ -125,21 +130,22 @@ const Navigation = ({ cinematic = false }) => {
       <ul className={clsx(styles.links, menuClosed && styles.closed)}>
         {navItems.map((item, index) => {
           if (item.isSectionLink) {
-            return <li key={index}><Link to={item.to} onClick={() => {
+            return <li key={index}><Link to={item.to} onClick={event => {
               if (window.innerWidth <= 1200) setMenuClosed(true);
+              requestContactScroll(event);
             }}>{t(item.translationKey)}</Link></li>;
           } else if (item.isButton) {
             return (
               <li key={index}>
-                <HtmlTooltip title={t('navigation.download.resume')}>
-                  <Button
-                    className={styles.resume}
-                    href={`/CV_BartlomiejSocha_${currentLang.toUpperCase()}.pdf`}
-                    download
-                  >
-                    {t(item.translationKey)}
-                  </Button>
-                </HtmlTooltip>
+                <Button
+                  ref={resumeButton}
+                  type="button"
+                  className={styles.resume}
+                  data-resume-trigger
+                  onClick={() => setResumeNotice(notice => notice + 1)}
+                >
+                  {t(item.translationKey)}
+                </Button>
               </li>
             );
           } else if (item.isNavLink) {
@@ -183,6 +189,36 @@ const Navigation = ({ cinematic = false }) => {
       <div className={styles.flagIconContainer}>
         <LanguageButton />
       </div>
+      {resumeNotice > 0 && createPortal(
+        <Snackbar
+          key={resumeNotice}
+          open
+          autoHideDuration={7000}
+          anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+          onClose={(event, reason) => {
+            if (reason !== 'clickaway') dismissResumeNotice(event);
+          }}
+          sx={{
+            bottom: 'max(1rem, env(safe-area-inset-bottom))',
+            right: 'max(1rem, env(safe-area-inset-right))',
+            left: 'max(1rem, env(safe-area-inset-left))',
+            pointerEvents: 'none',
+          }}
+        >
+          <div className={styles.resumeToast}>
+            <span className={styles.resumeToastIcon} aria-hidden="true"><FontAwesomeIcon icon={faFileLines} /></span>
+            <div role="status">
+              <strong>{t('navigation.resumeNotice.title')}</strong>
+              <p>{t('navigation.resumeNotice.message')}</p>
+            </div>
+            <button type="button" className={styles.resumeToastClose} onClick={dismissResumeNotice}
+              aria-label={t('navigation.resumeNotice.dismiss')}>
+              <FontAwesomeIcon icon={faXmark} aria-hidden="true" />
+            </button>
+          </div>
+        </Snackbar>,
+        document.body
+      )}
     </nav>
   );
 };

@@ -1,14 +1,16 @@
 import { useEffect } from 'react';
 
 // Pause decorative CSS animations when they cannot be seen.
-export default function useMotionVisibility(ref) {
+export default function useMotionVisibility(ref, onVisibilityChange) {
   useEffect(() => {
     const element = ref.current;
     if (!element) return undefined;
     let visible = false;
     const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
     const sync = () => {
-      element.dataset.motionPaused = String(!visible || document.hidden || preference.matches);
+      const inView = visible && !document.hidden;
+      element.dataset.motionPaused = String(!inView || preference.matches);
+      onVisibilityChange?.(inView);
     };
     const observer = new IntersectionObserver(([entry]) => {
       visible = entry.isIntersecting;
@@ -23,5 +25,5 @@ export default function useMotionVisibility(ref) {
       document.removeEventListener('visibilitychange', sync);
       preference.removeEventListener('change', sync);
     };
-  }, [ref]);
+  }, [ref, onVisibilityChange]);
 }

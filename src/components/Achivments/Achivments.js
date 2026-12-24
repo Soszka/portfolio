@@ -2,38 +2,39 @@ import styles from './Achivments.module.scss';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faGraduationCap, faLaptop, faShareNodes, faScrewdriverWrench, faBriefcase, faCalendarDays } from '@fortawesome/free-solid-svg-icons';
 import { useEffect, useRef, useState } from 'react';
-import { useSelector } from 'react-redux';
 import { useTranslation } from 'react-i18next';
 import useMotionVisibility from '../../hooks/useMotionVisibility';
 import useOpticalMetricAlignment from '../../hooks/useOpticalMetricAlignment';
 import useScrollReveal from '../../hooks/useScrollReveal';
-const icons = [faGraduationCap, faShareNodes, faLaptop, faScrewdriverWrench, faBriefcase, faCalendarDays];
+import { technologyIcons } from '../Splash/technologyIcons';
 const metrics = [
-  { value: 2, labelKey: 'studies' },
-  { value: 12, labelKey: 'projects' },
-  { value: 7, labelKey: 'courses' },
-  { value: 19, labelKey: 'technologies' },
-  { value: 11, labelKey: 'internship' },
-  { value: 2, suffix: '+', labelKey: 'experience' },
+  { value: 2, labelKey: 'studies', icon: faGraduationCap },
+  { value: 6, labelKey: 'projects', icon: faShareNodes },
+  { value: 11, labelKey: 'courses', icon: faLaptop },
+  { value: technologyIcons.length, labelKey: 'technologies', icon: faScrewdriverWrench },
+  { value: 11, labelKey: 'internship', icon: faBriefcase },
+  { value: 2, suffix: '+', labelKey: 'experience', icon: faCalendarDays },
 ];
 const countDuration = 2200;
+const finalCounts = metrics.map(({ value }) => value);
 
-const Achivments = () => {
+const Achivments = ({ active = true }) => {
   const { t } = useTranslation();
-  const achivments = useSelector(state => state.achivments);
   const sectionRef = useRef(null);
   const cardRefs = useRef([]);
   const countStarts = useRef(metrics.map(() => null));
   const internshipMetricRef = useRef(null);
   const revealStates = useScrollReveal(cardRefs, metrics.length);
   const revealed = revealStates.some(state => state.visible);
+  const [inView, setInView] = useState(false);
   const [counts, setCounts] = useState(() => {
     const reduceMotion = typeof window !== 'undefined' &&
       window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     return metrics.map(({ value }) => reduceMotion ? value : 0);
   });
   useOpticalMetricAlignment(internshipMetricRef, counts[4], t('achivements.internship.statLabel'));
-  useMotionVisibility(sectionRef);
+  const displayed = useRef(counts);
+  useMotionVisibility(sectionRef, setInView);
 
   useEffect(() => {
     if (!revealed) return undefined;
@@ -42,13 +43,16 @@ const Achivments = () => {
       if (state.visible && countStarts.current[index] === null) countStarts.current[index] = now + state.delay;
     });
     const preference = window.matchMedia?.('(prefers-reduced-motion: reduce)');
-    const finalCounts = metrics.map(({ value }) => value);
+    // Keep the original timestamps so a returning visitor sees the same values.
+    if (!active || !inView) return undefined;
+    if (revealStates.every((state, i) => !state.visible || displayed.current[i] === finalCounts[i])) return undefined;
     let frame = null;
     let completed = false;
     const finish = () => {
       completed = true;
       if (frame !== null) cancelAnimationFrame(frame);
       frame = null;
+      displayed.current = finalCounts;
       setCounts(finalCounts);
     };
     const onPreferenceChange = () => { if (preference.matches) finish(); };
@@ -58,14 +62,21 @@ const Achivments = () => {
     } else {
       const update = now => {
         let pending = false;
-        const next = metrics.map(({ value }, index) => {
+        let next;
+        metrics.forEach(({ value }, index) => {
           const start = countStarts.current[index];
-          if (start === null) return 0;
+          if (start === null || displayed.current[index] === value) return;
           const progress = Math.min(1, Math.max(0, (now - start) / countDuration));
           if (progress < 1) pending = true;
-          return Math.floor(value * progress);
+          const count = Math.floor(value * progress);
+          if (count === displayed.current[index]) return;
+          if (!next) next = displayed.current.slice();
+          next[index] = count;
         });
-        setCounts(current => next.some((count, index) => count !== current[index]) ? next : current);
+        if (next) {
+          displayed.current = next;
+          setCounts(next);
+        }
         if (pending && !completed) frame = requestAnimationFrame(update);
         else frame = null;
       };
@@ -75,24 +86,24 @@ const Achivments = () => {
       if (frame !== null) cancelAnimationFrame(frame);
       preference?.removeEventListener('change', onPreferenceChange);
     };
-  }, [revealed, revealStates]);
+  }, [active, inView, revealed, revealStates]);
 
   return <section id="achievements" className={styles.achivments} ref={sectionRef} data-revealed={revealed} aria-label={t('achivements.label')}>
     <div className={styles.container}>
-      {achivments.map((item, index) => <div className={styles.achievementSlot} key={item.id}
+      {metrics.map(({ labelKey, icon, value, suffix = '' }, index) => <div className={styles.achievementSlot} key={labelKey}
         ref={element => { cardRefs.current[index] = element; }} data-revealed={revealStates[index].visible}
         style={{ '--reveal-delay': `${revealStates[index].delay}ms` }}>
         <article className={styles.achivment}>
           <div className={styles.achivmentHeader}>
-            <span className={styles.iconWrap}><FontAwesomeIcon icon={icons[index]} aria-hidden="true" /></span>
-            <h3>{t(item.titleKey)}</h3>
+            <span className={styles.iconWrap}><FontAwesomeIcon icon={icon} aria-hidden="true" /></span>
+            <h3>{t(`achivements.${labelKey}.title`)}</h3>
           </div>
-          <p>{t(item.descriptionKey)}</p>
-          <div className={styles.metric} role="img" data-metric={metrics[index].labelKey}
-            ref={index === 4 ? internshipMetricRef : undefined}
-            aria-label={`${metrics[index].value}${metrics[index].suffix || ''} ${t(`achivements.${metrics[index].labelKey}.statLabel`)}`}>
-            <span className={styles.metricNumber} aria-hidden="true">{counts[index]}{metrics[index].suffix || ''}</span>
-            <span className={styles.metricLabel} aria-hidden="true">{t(`achivements.${metrics[index].labelKey}.statLabel`)}</span>
+          <p>{t(`achivements.${labelKey}.description`)}</p>
+          <div className={styles.metric} role="img" data-metric={labelKey}
+            ref={labelKey === 'internship' ? internshipMetricRef : undefined}
+            aria-label={`${value}${suffix} ${t(`achivements.${labelKey}.statLabel`)}`}>
+            <span className={styles.metricNumber} aria-hidden="true">{counts[index]}{suffix}</span>
+            <span className={styles.metricLabel} aria-hidden="true">{t(`achivements.${labelKey}.statLabel`)}</span>
           </div>
           <span className={styles.lightTrace} aria-hidden="true" />
           <span className={styles.borderOrbit} aria-hidden="true" />

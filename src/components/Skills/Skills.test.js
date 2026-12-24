@@ -57,6 +57,16 @@ const mount = () => render(<StrictMode><MemoryRouter initialEntries={['/skills']
   <Routes><Route path="/skills" element={<Skills />} /><Route path="/" element={<Home />} /></Routes>
 </MemoryRouter></StrictMode>);
 
+test.each([75, 144])('the portal keeps approximately 60 draws per second at %i Hz', refresh => {
+  jest.spyOn(navigator, 'hardwareConcurrency', 'get').mockReturnValue(8);
+  jest.spyOn(performance, 'now').mockReturnValue(0);
+  mount();
+  context.clearRect.mockClear();
+  for (let frame = 1; frame <= refresh; frame++) tick(frame * 1000 / refresh);
+  expect(context.clearRect.mock.calls.length).toBeGreaterThanOrEqual(59);
+  expect(context.clearRect.mock.calls.length).toBeLessThanOrEqual(61);
+});
+
 test('prewarmed skills sleep while inactive and reuse their canvas on every entry', () => {
   const initialTitle = document.title;
   const view = active => <MemoryRouter><Skills active={active} /></MemoryRouter>;
@@ -84,7 +94,20 @@ test('intro contains every home icon, sinks, then chapters emerge and exit anima
   advance(20);
   expect(screen.getByRole('heading', { name: 'Umiejętności' })).toBeInTheDocument();
   const allIcons = [...container.querySelectorAll('[data-group="0"]')];
-  expect(allIcons).toHaveLength(27);
+  expect(allIcons).toHaveLength(26);
+  for (const name of ['Java', 'Spring', 'Docker', 'IntelliJ IDEA']) {
+    expect(container.querySelector(`[data-group="0"][data-technology="${name}"] > img`)).toBeInTheDocument();
+  }
+  expect(container.querySelector('[data-group="1"][data-technology="Node.js"]')).toBeInTheDocument();
+  expect(container.querySelector('[data-group="2"][data-technology="Node.js"]')).toBeNull();
+  expect(container.querySelector('[data-flight-scene] a')).toBeNull();
+  const names = allIcons.map(node => node.dataset.technology);
+  expect(names).toEqual(expect.arrayContaining([
+    'Node.js', 'Jenkins', 'GitHub Actions', 'JUnit 5', 'Angular Material',
+  ]));
+  for (const name of ['VS Code', 'React', 'Bootstrap', 'Redis', 'Kubernetes', 'Terraform', 'n8n', 'Apache Kafka', 'Mockito']) {
+    expect(names).not.toContain(name);
+  }
   expect(allIcons.every(node => Number(node.style.opacity) > .95)).toBe(true);
   expect(screen.queryByText('Spokojny widok')).toBeNull();
   expect(screen.queryByRole('group')).toBeNull();
@@ -113,9 +136,15 @@ test('intro contains every home icon, sinks, then chapters emerge and exit anima
   move(.35, 12020);
   expect(screen.getByRole('heading', { name: 'Backend' })).toBeInTheDocument();
   move(.52, 14020);
-  expect(screen.getByRole('heading', { name: 'DevOps' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'CI/CD' })).toBeInTheDocument();
   move(.69, 16020);
   expect(screen.getByRole('heading', { name: 'Narzędzia' })).toBeInTheDocument();
+  const intellij = container.querySelector('[data-group="4"][data-technology="IntelliJ IDEA"]');
+  expect(intellij).toHaveStyle({ visibility: 'visible' });
+  expect(Number(intellij.style.opacity)).toBeGreaterThan(.5);
+  const intellijPosition = intellij.style.transform;
+  advance(16420);
+  expect(intellij.style.transform).not.toBe(intellijPosition);
   move(.89, 18020);
   expect(screen.getByRole('heading', { name: 'Umiejętności miękkie' })).toBeInTheDocument();
   move(0, 20020);
@@ -125,6 +154,65 @@ test('intro contains every home icon, sinks, then chapters emerge and exit anima
   advance(22020);
   expect(Number(screen.getByRole('heading', { name: 'Home' }).dataset.clock)).toBeGreaterThan(0);
   expect(frames.size).toBe(0);
+});
+
+test('a modest desktop only animates the active chapter and restores home icons during return', () => {
+  jest.spyOn(navigator, 'hardwareConcurrency', 'get').mockReturnValue(4);
+  jest.spyOn(performance, 'now').mockReturnValue(0);
+  const { container } = mount();
+  context.clearRect.mockClear();
+  for (let frame = 1; frame <= 60; frame++) tick(frame * 1000 / 60);
+  expect(context.clearRect.mock.calls.length).toBe(30);
+  act(() => window.scrollTo({ top: 5200 * .35 }));
+  advance(1020);
+  const home = container.querySelector('[data-group="0"]');
+  const previous = home.style.transform;
+  const backend = container.querySelector('[data-group="2"]');
+  expect(home.style.visibility).toBe('hidden');
+  expect(home.style.willChange).toBe('auto');
+  expect(backend.style.visibility).toBe('visible');
+  expect(container.querySelector('[data-nebula]').style.opacity).toBe('0.72');
+  tick(3060);
+  expect(home.style.transform).toBe(previous);
+  fireEvent.click(screen.getByRole('link', { name: 'bartlomiejsocha.pl' }));
+  for (let time = 3100; time <= 4100; time += 40) tick(time);
+  expect(home.style.visibility).toBe('visible');
+  expect(home.style.transform).not.toBe(previous);
+  expect(backend.style.visibility).toBe('hidden');
+  advance(4140);
+  expect(screen.getByRole('heading', { name: 'Home' })).toBeVisible();
+  expect(frames.size).toBe(0);
+});
+
+test('the idle star field keeps twinkling and follows scroll and viewport changes', () => {
+  const { container } = mount();
+  advance(20);
+  const canvas = container.querySelector('canvas');
+  const starsAt = time => {
+    const stars = [];
+    context.drawImage.mockImplementation((sprite, x, y, size) => {
+      if (sprite.width === 48) stars.push({ x, y, size, alpha: context.globalAlpha });
+    });
+    tick(time);
+    return stars;
+  };
+  const positions = stars => stars.map(({ x, y, size }) => [x, y, size]);
+  const idle = starsAt(2020);
+  expect(idle.length).toBeGreaterThan(0);
+  context.setTransform.mockClear();
+  act(() => window.dispatchEvent(new Event('resize')));
+  const next = starsAt(2100);
+  expect(context.setTransform).not.toHaveBeenCalled();
+  expect(positions(next)).toEqual(positions(idle));
+  expect(next[0].alpha).not.toBe(idle[0].alpha);
+  const height = canvas.height;
+  window.innerHeight = 620;
+  act(() => window.dispatchEvent(new Event('resize')));
+  const resized = starsAt(2200);
+  expect(canvas.height).toBeLessThan(height);
+  expect(positions(resized)).not.toEqual(positions(idle));
+  act(() => window.scrollTo({ top: 800 }));
+  expect(positions(starsAt(2300))).not.toEqual(positions(resized));
 });
 
 test('renderer sleeps in a hidden tab and releases its frame on unmount', () => {
@@ -153,7 +241,10 @@ test('system reduced motion exposes every chapter without adding visible control
   expect(container.querySelector('canvas')).toBeNull();
   expect(screen.getByRole('heading', { name: /^Frontend/ })).toBeInTheDocument();
   expect(screen.getByRole('heading', { name: /^Backend/ })).toBeInTheDocument();
-  expect(screen.getByRole('heading', { name: /^DevOps/ })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'CI/CD' })).toBeInTheDocument();
+  for (const name of ['Node.js', 'Jenkins', 'IntelliJ IDEA', 'GitHub Actions', 'JUnit 5', 'Angular Material']) {
+    expect(screen.getByText(name)).toBeInTheDocument();
+  }
   expect(screen.getByRole('heading', { name: 'Narzędzia' })).toBeInTheDocument();
   expect(screen.getByRole('heading', { name: 'Umiejętności miękkie' })).toBeInTheDocument();
   expect(frames.size).toBe(0);
@@ -183,4 +274,23 @@ test('the magnetic cursor tracks the pointer across the skills page and clears o
   fireEvent.pointerLeave(root);
   expect(root.dataset.pointerActive).toBe('false');
   expect(frames.size).toBe(1);
+});
+
+test('Jenkins recoils when struck by the cursor in the skills orbit', () => {
+  const position = (container) => container.querySelector('[data-group="0"][data-technology="Jenkins"]')
+    .style.transform.match(/translate3d\(([-\d.]+)px,([-\d.]+)px/).slice(1).map(Number);
+  const baseline = mount();
+  advance(20);
+  const [x, y] = position(baseline.container);
+  tick(2060);
+  const [restX, restY] = position(baseline.container);
+  baseline.unmount();
+
+  const { container } = mount();
+  advance(20);
+  const root = container.querySelector('[data-flight-scene]').parentElement;
+  fireEvent(root, new MouseEvent('pointermove', { bubbles: true, clientX: x - 8, clientY: y }));
+  tick(2060);
+  const [hitX, hitY] = position(container);
+  expect(Math.hypot(hitX - restX, hitY - restY)).toBeGreaterThan(10);
 });

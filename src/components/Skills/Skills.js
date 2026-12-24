@@ -1,5 +1,5 @@
 import { startTransition, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import portrait from '../../assets/HomePhotos/heroPortraitExact.webp';
 import LanguageButton from '../Navigation/LanguageButton';
@@ -8,6 +8,7 @@ import { technologyIcons, TechnologyGlyph } from '../Splash/technologyIcons';
 import { chapters, copy } from './portalData';
 import usePortalFlight from './usePortalFlight';
 import styles from './Skills.module.scss';
+import BrandLogo from '../Experience/BrandLogo';
 
 export default function Skills({ active = true }) {
   const root = useRef(null);
@@ -58,11 +59,12 @@ export default function Skills({ active = true }) {
     <p className={styles.lead} data-flight-description>{index === 0 ? text.introText : text[chapters[index - 1].id]}</p>
   </>;
   const icon = (item, key, group, slot) => <div key={key} data-flight-icon data-group={group} data-slot={slot}
+    data-technology={item.name} data-flat-glyph={item.upright || undefined}
     className={styles.technology} style={{ '--icon-color': item.color }}><TechnologyGlyph icon={item} /></div>;
   const movePointer = event => {
     if (calm || (event.pointerType && event.pointerType !== 'mouse')) return;
     Object.assign(pointer.current, { x: event.clientX, y: event.clientY, active: true, dirty: true });
-    root.current.dataset.pointerActive = 'true';
+    if (root.current.dataset.pointerActive !== 'true') root.current.dataset.pointerActive = 'true';
   };
   const leavePointer = () => {
     pointer.current.active = false;
@@ -72,21 +74,21 @@ export default function Skills({ active = true }) {
     onPointerMove={movePointer} onPointerLeave={leavePointer}>
     <a href="#portal-content" className={styles.skip}>{text.skip}</a>
     <header className={styles.header}>
-      <Link className={styles.logo} to="/" onClick={returnHome}>bartlomiejsocha.pl</Link>
+      <BrandLogo className={styles.logo} onClick={returnHome} />
       <div className={styles.controls}><LanguageButton /></div>
     </header>
     {!calm && <>
       <span className={cursorStyles.cursor + ' ' + cursorStyles.fixed} data-field-cursor aria-hidden="true"><i /><i /></span>
-      <div className={styles.scene} data-flight-scene aria-hidden="true">
+      <div className={styles.scene} data-flight-scene>
         <div className={styles.homeBackdrop} />
-        <div className={styles.nebula} /><div className={styles.core} />
-        <canvas className={styles.canvas} />
+        <div className={styles.nebula} data-nebula /><div className={styles.core} data-core />
+        <canvas className={styles.canvas} aria-hidden="true" />
         <div className={styles.icons}>
           {technologyIcons.map((item, slot) => icon(item, 'home-' + item.name, 0, slot))}
           {chapters.flatMap((group, index) => group.icons.map((item, slot) => icon(item, index + item.name, index + 1, slot)))}
         </div>
         <img className={styles.entryPortrait} data-entry-portrait src={portrait} alt="" />
-        <div className={styles.vignette} /><div className={styles.flash} />
+        <div className={styles.vignette} data-vignette /><div className={styles.flash} data-flash />
       </div>
       <div className={styles.viewport}>
         <article id="portal-content" tabIndex="-1" className={styles.card} data-flight-card>{content(chapter)}</article>

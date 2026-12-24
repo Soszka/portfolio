@@ -6,7 +6,9 @@
   "navigation.link.resume": "CV",
   "navigation.link.home": "STRONA GŁÓWNA",
   "navigation.switch.language": "Switch to english",
-  "navigation.download.resume": "Pobierz CV",
+  "navigation.resumeNotice.title": "CV chwilowo niedostępne",
+  "navigation.resumeNotice.message": "Obecna wersja CV jest nieaktualna.",
+  "navigation.resumeNotice.dismiss": "Zamknij komunikat",
   "splash.hello.world": "Hello World",
   "splash.availability": "OTWARTY NA WSPÓŁPRACĘ",
   "splash.my.name": "Nazywam się",
@@ -17,22 +19,22 @@
   "app.loading": "Ładowanie strony…",
   "achivements.studies.title": "Studia",
   "achivements.studies.statLabel": "kierunki",
-  "achivements.studies.description": "Dwa ukończone kierunki studiów, gdzie narodziła się moja pasja do front-endu.",
+  "achivements.studies.description": "Dwa ukończone kierunki stanowią podstawę mojego rozwoju w IT.",
   "achivements.projects.title": "Projekty",
   "achivements.projects.statLabel": "projektów",
-  "achivements.projects.description": "Liczne projekty od małych stron po bardziej rozbudowane aplikacje.",
+  "achivements.projects.description": "Sześć projektów komercyjnych dało mi praktyczne doświadczenie.",
   "achivements.courses.title": "Kursy",
   "achivements.courses.statLabel": "kursów",
-  "achivements.courses.description": "Kursy online, które znacząco pogłębiły moją wiedzę w zakresie web developmentu.",
+  "achivements.courses.description": "Liczne kursy online pozwoliły mi rozwinąć umiejętności techniczne.",
   "achivements.technologies.title": "Technologie",
   "achivements.technologies.statLabel": "technologii",
-  "achivements.technologies.description": "Dziewiętnaście technologii i narzędzi, które poznałem, ciągle doskonaląc swoje umiejętności.",
+  "achivements.technologies.description": "Korzystam z nowoczesnych technologii do tworzenia aplikacji.",
   "achivements.internship.title": "Staż",
   "achivements.internship.statLabel": "miesięcy",
-  "achivements.internship.description": "Jedenastomiesięczny staż i doświadczenie komercyjne, które pomogły mi rozwinąć się w kierunku web developmentu.",
+  "achivements.internship.description": "Pierwsze doświadczenie zdobywałem w międzynarodowym zespole.",
   "achivements.experience.title": "Doświadczenie",
   "achivements.experience.statLabel": "lata",
-  "achivements.experience.description": "Minęły ponad dwa lata od opublikowania mojej pierwszej aplikacji, co pozwoliło mi zdobyć cenne doświadczenie.",
+  "achivements.experience.description": "Od ponad dwóch lat rozwijam komercyjne aplikacje webowe.",
   "about.title": "O mnie",
   "about.description": "Ukończyłem dwa różne kierunki studiów, zdobywając tytuł Inżyniera i Kierownika Projektów. Moje zainteresowanie programowaniem i technologiami frontendowymi pojawiło się właśnie w tym okresie. Po ukończeniu studiów zgłębiałem wiedzę z obszaru web developmentu, realizując wiele kursów online i tworząc własne koncepcje, które możesz znaleźć w zakładce projekty. Dzięki temu poznałem różnorodne technologie frontendowe i zdobyłem umiejętności potrzebne do tworzenia nowoczesnych interfejsów użytkownika. W życiu prywatnym kładę duży nacisk na samorozwój i umiejętne zarządzanie czasem. Uważam, że efektywnie zarządzany czas i konsekwencja są kluczem do ciągłego samorozwoju.",
   "journey": {
@@ -41,12 +43,12 @@
       "studies": {
         "title": "Studia",
         "date": "do 2021",
-        "description": "Dwa ukończone kierunki studiów dały mi solidne podstawy techniczne i szerszą perspektywę na rozwój aplikacji."
+        "description": "Dwa kierunki studiów dały mi solidne podstawy techniczne do tworzenia aplikacji."
       },
       "courses": {
-        "title": "Kursy",
+        "title": "Kursy online",
         "date": "od 2022",
-        "description": "Bootcamp i kursy online rozwijały moje umiejętności webowe. Nową wiedzę utrwalałem, tworząc własne aplikacje."
+        "description": "Kursy online rozwinęły moje umiejętności webowe. Nową wiedzę sprawdzałem w praktyce."
       },
       "projects": {
         "title": "Projekty",
@@ -55,12 +57,12 @@
       "internship": {
         "title": "Staż",
         "date": "2024",
-        "description": "Podczas 11-miesięcznego stażu zdobyłem pierwsze doświadczenie komercyjne, rozwijając aplikacje i pracując w zespole."
+        "description": "Na 11-miesięcznym stażu po raz pierwszy rozwijałem komercyjne aplikacje w zespole."
       },
       "work": {
         "title": "Praca",
         "date": "2025 – obecnie",
-        "description": "Jako Software Engineer rozwijam realne produkty, łącząc dopracowane interfejsy z logiką aplikacji i integracjami."
+        "description": "Jako Software Engineer rozwijam interfejsy użytkownika, logikę aplikacji i integracje."
       }
     },
     "button": {
@@ -168,7 +170,7 @@
   "about.stats.frontend.title": "Frontend Developer",
   "about.stats.frontend.detail": "komercyjnie od 2024",
   "about.stats.backend.title": "Backend Developer",
-  "about.stats.backend.detail": "komercyjnie od 2028",
+  "about.stats.backend.detail": "komercyjnie od 2027",
   "expertise": {
     "title": "Od interfejsu do systemu",
     "subtitle": "Projektuję rozwiązania od warstwy użytkownika po logikę, dane i integracje.",
